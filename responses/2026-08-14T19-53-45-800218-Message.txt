@@ -1,0 +1,36 @@
+==================================================================
+Link: http://services.niu.ranepa.ru/API/public/teacher/getSchedule
+
+1. Request Part
+
+POST http://services.niu.ranepa.ru/API/public/teacher/getSchedule HTTP/1.1
+Host:services.niu.ranepa.ru
+Content-Type:application/x-www-form-urlencoded
+Connection:keep-alive
+Accept:*/*
+User-Agent:Services%20niu%20ranhigs/1.4.1 CFNetwork/3860.600.12 Darwin/25.5.0
+Accept-Language:ru
+Content-Length:47
+Accept-Encoding:gzip, deflate
+
+id=1505&dateBegin=14.08.2026&dateEnd=21.08.2026
+
+2. Response Part
+
+HTTP/1.1 200 OK
+Cache-Control:no-cache, private
+Content-Type:application/json
+Server:Microsoft-IIS/7.5
+X-Powered-By:PHP/7.2.10
+Access-Control-Allow-Origin:*
+Access-Control-Allow-Methods:POST, GET, OPTIONS, PUT, DELETE
+Access-Control-Allow-Credentials:true
+Access-Control-Max-Age:86400
+Access-Control-Allow-Headers:Content-Type, Authorization, X-Requested-With, Token
+X-Powered-By:ASP.NET
+Date:Fri, 14 Aug 2026 16:46:17 GMT
+Content-Length:2
+
+[]
+
+

@@ -1,0 +1,28 @@
+# Next.js build artifacts
+.next/
+out/
+
+# Dependencies
+node_modules/
+
+# Git
+.git/
+.gitignore
+
+# Env files
+.env*
+!.env.example
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Deployment files (not needed inside container build context)
+docker-compose.yml
+Dockerfile
+nginx.conf
+nginx-entrypoint.sh
+deploy.sh
+certbot-renew.sh

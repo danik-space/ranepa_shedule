@@ -1,0 +1,32 @@
+==================================================================
+Link: http://services.niu.ranepa.ru/API/public/teacher/teachersAndGroupsList/version
+
+1. Request Part
+
+GET http://services.niu.ranepa.ru/API/public/teacher/teachersAndGroupsList/version HTTP/1.1
+Host:services.niu.ranepa.ru
+Accept:*/*
+User-Agent:Services%20niu%20ranhigs/1.4.1 CFNetwork/3860.600.12 Darwin/25.5.0
+Accept-Language:ru
+Accept-Encoding:gzip, deflate
+Connection:keep-alive
+
+2. Response Part
+
+HTTP/1.1 200 OK
+Cache-Control:no-cache, private
+Content-Type:text/html; charset=UTF-8
+Server:Microsoft-IIS/7.5
+X-Powered-By:PHP/7.2.10
+Access-Control-Allow-Origin:*
+Access-Control-Allow-Methods:POST, GET, OPTIONS, PUT, DELETE
+Access-Control-Allow-Credentials:true
+Access-Control-Max-Age:86400
+Access-Control-Allow-Headers:Content-Type, Authorization, X-Requested-With, Token
+X-Powered-By:ASP.NET
+Date:Fri, 14 Aug 2026 16:46:06 GMT
+Content-Length:32
+
+d92ab0dbe9b896cbbe3fadcce67fa864
+
+

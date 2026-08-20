@@ -1,0 +1,14 @@
+{
+  "permissions": {
+    "allow": [
+      "Skill(shadcn)",
+      "mcp__next-devtools__nextjs_call",
+      "Bash(mkdir -p certs/acme-challenge)",
+      "Bash(docker run *)"
+    ]
+  },
+  "enableAllProjectMcpServers": true,
+  "enabledMcpjsonServers": [
+    "next-devtools"
+  ]
+}
