@@ -9,7 +9,13 @@ import { Button } from '@/components/ui/button';
 import { ButtonGroup } from '@/components/ui/button-group';
 import { useDesktopSchedule } from '@/hooks/use-desktop-schedule';
 import { useFavorites } from '@/hooks/use-favorites';
-import { formatDateShort, getWeekRange, getWeeksInRange, weekKey } from '@/lib/date-utils';
+import {
+  formatDateShort,
+  getWeekRange,
+  getWeeksInRange,
+  isIsoDateInRange,
+  weekKey,
+} from '@/lib/date-utils';
 import { NowNextCard } from '@/components/schedule/now-next-card';
 import { ScheduleActions } from '@/components/schedule/schedule-actions';
 import type { Lesson } from '@/types/schedule';
@@ -19,9 +25,9 @@ function visibleLessons(
   scheduleByWeek: Record<string, Lesson[]>,
 ): Lesson[] {
   if (!dateRange) return [];
-  return getWeeksInRange(dateRange.from, dateRange.to).flatMap(
-    (weekStart) => scheduleByWeek[weekKey(weekStart)] ?? [],
-  );
+  return getWeeksInRange(dateRange.from, dateRange.to)
+    .flatMap((weekStart) => scheduleByWeek[weekKey(weekStart)] ?? [])
+    .filter((lesson) => isIsoDateInRange(lesson.date, dateRange));
 }
 
 export function DesktopLayout() {
@@ -75,7 +81,7 @@ export function DesktopLayout() {
                     variant="outline"
                     size="icon"
                     onClick={() => handleWeekShift(-1)}
-                    aria-label="Предыдущая неделя"
+                    aria-label="Предыдущий период"
                   >
                     <ChevronLeftIcon data-icon="inline-start" />
                   </Button>
@@ -86,7 +92,7 @@ export function DesktopLayout() {
                     variant="outline"
                     size="icon"
                     onClick={() => handleWeekShift(1)}
-                    aria-label="Следующая неделя"
+                    aria-label="Следующий период"
                   >
                     <ChevronRightIcon data-icon="inline-end" />
                   </Button>
@@ -105,6 +111,7 @@ export function DesktopLayout() {
               <ScheduleActions
                 selectedItem={selectedItem}
                 weekStart={visibleRange.from}
+                range={visibleRange}
                 lessons={lessons}
                 favorite={isFavorite(selectedItem)}
                 onToggleFavorite={() => toggle(selectedItem)}

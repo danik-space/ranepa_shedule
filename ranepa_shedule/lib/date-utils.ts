@@ -90,6 +90,48 @@ export function isSameDay(a: Date, b: Date): boolean {
   );
 }
 
+export const MAX_RANGE_DAYS = 62;
+
+export function startOfDay(date: Date): Date {
+  const next = new Date(date);
+  next.setHours(0, 0, 0, 0);
+  return next;
+}
+
+export function normalizeDateRange(from: Date, to: Date): { from: Date; to: Date } {
+  const start = startOfDay(from);
+  const end = startOfDay(to);
+  const range = start.getTime() <= end.getTime() ? { from: start, to: end } : { from: end, to: start };
+  if (rangeDayCount(range) <= MAX_RANGE_DAYS) return range;
+  const cappedTo = new Date(range.from);
+  cappedTo.setDate(range.from.getDate() + MAX_RANGE_DAYS - 1);
+  return { from: range.from, to: cappedTo };
+}
+
+export function rangeDayCount(range: { from: Date; to: Date }): number {
+  const from = startOfDay(range.from).getTime();
+  const to = startOfDay(range.to).getTime();
+  return Math.round((to - from) / 86_400_000) + 1;
+}
+
+export function shiftDateRange(range: { from: Date; to: Date }, dir: number): { from: Date; to: Date } {
+  const days = rangeDayCount(range);
+  const from = startOfDay(range.from);
+  const to = startOfDay(range.to);
+  from.setDate(from.getDate() + dir * days);
+  to.setDate(to.getDate() + dir * days);
+  return { from, to };
+}
+
+export function isDateInRange(date: Date, range: { from: Date; to: Date }): boolean {
+  const value = startOfDay(date).getTime();
+  return value >= startOfDay(range.from).getTime() && value <= startOfDay(range.to).getTime();
+}
+
+export function isIsoDateInRange(isoDate: string, range: { from: Date; to: Date }): boolean {
+  return isoDate >= toIsoDate(range.from) && isoDate <= toIsoDate(range.to);
+}
+
 /** Отформатировать дату в DD.MM.YYYY */
 export function formatDateFull(date: Date): string {
   const day = date.getDate().toString().padStart(2, '0');

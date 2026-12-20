@@ -2,7 +2,7 @@
 
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { getWeeksInRange, weekKey } from '@/lib/date-utils';
+import { getWeeksInRange, isIsoDateInRange, rangeDayCount, weekKey } from '@/lib/date-utils';
 import type { Lesson } from '@/types/schedule';
 
 interface DesktopStatsProps {
@@ -13,10 +13,12 @@ interface DesktopStatsProps {
 
 export function DesktopStats({ scheduleByWeek, dateRange, loading }: DesktopStatsProps) {
   const weeks = dateRange ? getWeeksInRange(dateRange.from, dateRange.to) : [];
-  const lessons = weeks.flatMap((weekStart) => scheduleByWeek[weekKey(weekStart)] ?? []);
+  const lessons = weeks
+    .flatMap((weekStart) => scheduleByWeek[weekKey(weekStart)] ?? [])
+    .filter((lesson) => (dateRange ? isIsoDateInRange(lesson.date, dateRange) : false));
   const stats = [
     { label: 'Занятий', value: lessons.length },
-    { label: 'Недель', value: weeks.length },
+    { label: 'Дней', value: dateRange ? rangeDayCount(dateRange) : 0 },
     { label: 'Дисциплин', value: new Set(lessons.map((lesson) => lesson.subject)).size },
     { label: 'Преподавателей', value: new Set(lessons.map((lesson) => lesson.teacher).filter(Boolean)).size },
   ];

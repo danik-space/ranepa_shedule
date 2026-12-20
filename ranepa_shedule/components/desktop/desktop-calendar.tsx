@@ -1,11 +1,21 @@
 'use client';
 
 import { type DateRange } from 'react-day-picker';
-import { useCallback, useMemo } from 'react';
+import { useCallback, useMemo, useState } from 'react';
+import { toast } from 'sonner';
 
 import { Calendar } from '@/components/ui/calendar';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
-import { getCurrentWeekRange, getWeekRange, getWeekStart, isSameDay } from '@/lib/date-utils';
+import {
+  formatDateShort,
+  getCurrentWeekRange,
+  getWeekStart,
+  isSameDay,
+  MAX_RANGE_DAYS,
+  normalizeDateRange,
+  rangeDayCount,
+  toIsoDate,
+} from '@/lib/date-utils';
 
 interface DesktopCalendarProps {
   dateRange: { from: Date; to: Date } | null;
@@ -14,49 +24,82 @@ interface DesktopCalendarProps {
 }
 
 export function DesktopCalendar({ dateRange, onDateRangeChange, onQuickSelect }: DesktopCalendarProps) {
-  const selectedWeek = useMemo(() => {
-    if (!dateRange) return undefined;
-    return getWeekRange(dateRange.from);
-  }, [dateRange]);
+  const rangeKey = dateRange ? `${toIsoDate(dateRange.from)}:${toIsoDate(dateRange.to)}` : '';
+  const [draftState, setDraftState] = useState<{ key: string; range: DateRange } | null>(null);
+  const draft = draftState?.key === rangeKey ? draftState.range : undefined;
+
+  const selected = draft ?? (dateRange ? { from: dateRange.from, to: dateRange.to } : undefined);
 
   const quickValue = useMemo(() => {
-    if (!selectedWeek) return undefined;
+    if (!dateRange || draft) return undefined;
     const thisWeek = getCurrentWeekRange();
-    if (isSameDay(selectedWeek.from, thisWeek.from)) return 'thisWeek';
+    if (isSameDay(dateRange.from, thisWeek.from) && isSameDay(dateRange.to, thisWeek.to)) {
+      return 'thisWeek';
+    }
     const nextWeekStart = getWeekStart(thisWeek.from);
     nextWeekStart.setDate(nextWeekStart.getDate() + 7);
-    if (isSameDay(selectedWeek.from, nextWeekStart)) return 'nextWeek';
+    const nextWeekEnd = new Date(nextWeekStart);
+    nextWeekEnd.setDate(nextWeekStart.getDate() + 6);
+    if (isSameDay(dateRange.from, nextWeekStart) && isSameDay(dateRange.to, nextWeekEnd)) {
+      return 'nextWeek';
+    }
     return undefined;
-  }, [selectedWeek]);
+  }, [dateRange, draft]);
 
   const handleSelect = useCallback(
     (range: DateRange | undefined) => {
-      const day = range?.to ?? range?.from;
-      if (!day) return;
-      onDateRangeChange(getWeekRange(day));
+      if (!range?.from) {
+        setDraftState(null);
+        return;
+      }
+      if (!range.to) {
+        setDraftState({ key: rangeKey, range: { from: range.from, to: undefined } });
+        return;
+      }
+
+      const next = normalizeDateRange(range.from, range.to);
+      if (rangeDayCount(next) > MAX_RANGE_DAYS) {
+        toast.error(`Можно выбрать не больше ${MAX_RANGE_DAYS} дней`);
+        setDraftState(null);
+        return;
+      }
+
+      setDraftState(null);
+      onDateRangeChange(next);
     },
-    [onDateRangeChange],
+    [onDateRangeChange, rangeKey],
   );
 
   return (
     <div className="flex flex-col gap-2">
       <Calendar
+        key={dateRange ? `${toIsoDate(dateRange.from)}-${toIsoDate(dateRange.to)}` : 'empty'}
         mode="range"
-        defaultMonth={selectedWeek?.from}
-        selected={selectedWeek}
+        resetOnSelect
+        max={MAX_RANGE_DAYS - 1}
+        defaultMonth={dateRange?.from}
+        selected={selected}
         onSelect={handleSelect}
         numberOfMonths={1}
         className="w-full rounded-2xl border"
       />
+      <p className="px-1 text-xs text-muted-foreground">
+        {draft?.from && !draft.to
+          ? `Начало: ${formatDateShort(draft.from)}. Выберите конец периода.`
+          : dateRange
+            ? `${formatDateShort(dateRange.from)} — ${formatDateShort(dateRange.to)}`
+            : 'Выберите начало и конец периода'}
+      </p>
       <ToggleGroup
         variant="outline"
         spacing={0}
         className="w-full"
         value={quickValue ? [quickValue] : []}
         onValueChange={(value) => {
-          const selected = Array.isArray(value) ? value[0] : value;
-          if (selected === 'thisWeek' || selected === 'nextWeek') {
-            onQuickSelect(selected);
+          const selectedValue = Array.isArray(value) ? value[0] : value;
+          if (selectedValue === 'thisWeek' || selectedValue === 'nextWeek') {
+            setDraftState(null);
+            onQuickSelect(selectedValue);
           }
         }}
       >

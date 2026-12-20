@@ -6,15 +6,16 @@ import {
   formatDate,
   getCurrentWeekRange,
   getWeekDates,
-  getWeekRange,
   getWeekStart,
   getWeeksInRange,
+  normalizeDateRange,
+  shiftDateRange,
   weekKey,
 } from '@/lib/date-utils';
 import { fetchScheduleRaw, fetchSelectItems } from '@/lib/schedule-api';
 import { parseApiSchedule } from '@/lib/schedule-parser';
 import { findStoredItem, writeStoredSelection } from '@/lib/selection-storage';
-import { findUrlItem, readScheduleUrl, writeScheduleUrl } from '@/lib/schedule-url';
+import { findUrlItem, rangeFromUrl, writeScheduleUrl } from '@/lib/schedule-url';
 
 export function useDesktopSchedule() {
   const [allItems, setAllItems] = useState<SelectItem[]>([]);
@@ -53,15 +54,14 @@ export function useDesktopSchedule() {
         setAllItems(items);
         if (!restoredSelectionRef.current) {
           restoredSelectionRef.current = true;
-          const urlWeek = readScheduleUrl().week;
-          if (urlWeek) {
-            const range = getWeekRange(urlWeek);
-            dateRangeRef.current = range;
-            setDateRange(range);
+          const urlRange = rangeFromUrl();
+          if (urlRange) {
+            dateRangeRef.current = urlRange;
+            setDateRange(urlRange);
           }
           const restored = findUrlItem(items) ?? findStoredItem(items);
           if (restored) handleSelectItemRef.current(restored);
-          else writeScheduleUrl(null, dateRangeRef.current?.from ?? null);
+          else writeScheduleUrl(null, dateRangeRef.current);
         }
       })
       .catch((err: unknown) => {
@@ -124,7 +124,7 @@ export function useDesktopSchedule() {
     setSelectedItem(item);
     selectedItemRef.current = item;
     writeStoredSelection(item);
-    writeScheduleUrl(item, dateRangeRef.current?.from ?? null);
+    writeScheduleUrl(item, dateRangeRef.current);
     setScheduleByWeek({});
     scheduleByWeekRef.current = {};
     setError(null);
@@ -142,10 +142,10 @@ export function useDesktopSchedule() {
   }, [handleSelectItem]);
 
   const handleSetDateRange = useCallback((range: { from: Date; to: Date } | null) => {
-    const next = range ? getWeekRange(range.from) : null;
+    const next = range ? normalizeDateRange(range.from, range.to) : null;
     setDateRange(next);
     dateRangeRef.current = next;
-    writeScheduleUrl(selectedItemRef.current, next?.from ?? null);
+    writeScheduleUrl(selectedItemRef.current, next);
     if (!next || !selectedItemRef.current) return;
     void loadWeeks(next);
   }, [loadWeeks]);
@@ -161,9 +161,7 @@ export function useDesktopSchedule() {
 
   const handleWeekShift = useCallback((dir: number) => {
     const current = dateRangeRef.current ?? getCurrentWeekRange();
-    const from = getWeekStart(current.from);
-    from.setDate(from.getDate() + dir * 7);
-    handleSetDateRange({ from, to: getWeekDates(from)[6] });
+    handleSetDateRange(shiftDateRange(current, dir));
   }, [handleSetDateRange]);
 
   const handleToday = useCallback(() => {

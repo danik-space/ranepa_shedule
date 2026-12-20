@@ -2,11 +2,11 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { SelectItem, Lesson } from '@/types/schedule';
-import { getWeekStart, getWeekDates, formatDate } from '@/lib/date-utils';
+import { getWeekStart, getWeekDates, getWeekRange, formatDate } from '@/lib/date-utils';
 import { fetchScheduleRaw, fetchSelectItems } from '@/lib/schedule-api';
 import { parseApiSchedule } from '@/lib/schedule-parser';
 import { findStoredItem, writeStoredSelection } from '@/lib/selection-storage';
-import { findUrlItem, readScheduleUrl, writeScheduleUrl } from '@/lib/schedule-url';
+import { findUrlItem, rangeFromUrl, writeScheduleUrl } from '@/lib/schedule-url';
 
 export function useSchedule() {
   const [allItems, setAllItems] = useState<SelectItem[]>([]);
@@ -45,7 +45,8 @@ export function useSchedule() {
         setAllItems(items);
         if (!restoredSelectionRef.current) {
           restoredSelectionRef.current = true;
-          const urlWeek = readScheduleUrl().week;
+          const urlRange = rangeFromUrl();
+          const urlWeek = urlRange?.from;
           if (urlWeek) {
             const weekStart = getWeekStart(urlWeek);
             weekRef.current = weekStart;
@@ -65,7 +66,7 @@ export function useSchedule() {
           }
           const restored = findUrlItem(items) ?? findStoredItem(items);
           if (restored) handleSelectItemRef.current(restored);
-          else writeScheduleUrl(null, weekRef.current);
+          else writeScheduleUrl(null, urlRange ?? getWeekRange(weekRef.current));
         }
       })
       .catch((err: unknown) => {
@@ -112,7 +113,7 @@ export function useSchedule() {
     setSelectedItem(item);
     selectedItemRef.current = item;
     writeStoredSelection(item);
-    writeScheduleUrl(item, weekRef.current);
+    writeScheduleUrl(item, getWeekRange(weekRef.current));
     const today = new Date();
     const currentWeek = getWeekStart(today);
     const viewingCurrentWeek = weekRef.current.getTime() === currentWeek.getTime();
@@ -136,7 +137,7 @@ export function useSchedule() {
     next.setDate(selectedWeek.getDate() + dir * 7);
     weekRef.current = next;
     setSelectedWeek(next);
-    writeScheduleUrl(selectedItemRef.current, next);
+    writeScheduleUrl(selectedItemRef.current, getWeekRange(next));
     pickFirstBusyDayRef.current = true;
     setActiveDayIndex(0);
     if (selectedItem) loadSchedule();
@@ -148,7 +149,7 @@ export function useSchedule() {
     const dayIdx = today.getDay() === 0 ? 6 : today.getDay() - 1;
     weekRef.current = weekStart;
     setSelectedWeek(weekStart);
-    writeScheduleUrl(selectedItemRef.current, weekStart);
+    writeScheduleUrl(selectedItemRef.current, getWeekRange(weekStart));
     setActiveDayIndex(dayIdx);
     if (selectedItem) loadSchedule();
   }, [selectedItem, loadSchedule]);

@@ -1,6 +1,6 @@
 'use client';
 
-import { getWeeksInRange, weekKey } from '@/lib/date-utils';
+import { getWeeksInRange, isIsoDateInRange, weekKey } from '@/lib/date-utils';
 import { WeekCard } from './week-card';
 import { ScheduleEmpty } from '@/components/schedule/schedule-empty';
 import { ScheduleError } from '@/components/schedule/schedule-error';
@@ -53,8 +53,17 @@ export function DesktopScheduleContent({
       {error ? <ScheduleError message={error} onRetry={onRetry} /> : null}
       {weeks.map((weekStart) => {
         const key = weekKey(weekStart);
-        const weekLessons = scheduleByWeek[key] ?? [];
-        return <WeekCard key={key} weekStart={weekStart} lessons={weekLessons} />;
+        const weekLessons = (scheduleByWeek[key] ?? []).filter((lesson) =>
+          isIsoDateInRange(lesson.date, dateRange),
+        );
+        return (
+          <WeekCard
+            key={key}
+            weekStart={weekStart}
+            lessons={weekLessons}
+            dateRange={dateRange}
+          />
+        );
       })}
     </div>
   );

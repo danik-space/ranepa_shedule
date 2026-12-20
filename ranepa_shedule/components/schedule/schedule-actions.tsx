@@ -4,6 +4,7 @@ import { CalendarPlusIcon, LinkIcon, StarIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import type { Lesson, SelectItem } from '@/types/schedule';
 import { buildScheduleIcs, downloadIcs, scheduleIcsFilename } from '@/lib/ics';
+import { getWeekRange } from '@/lib/date-utils';
 import { writeScheduleUrl } from '@/lib/schedule-url';
 import { Button } from '@/components/ui/button';
 import { Toggle } from '@/components/ui/toggle';
@@ -11,6 +12,7 @@ import { Toggle } from '@/components/ui/toggle';
 interface ScheduleActionsProps {
   selectedItem: SelectItem | null;
   weekStart: Date;
+  range?: { from: Date; to: Date };
   lessons: Lesson[];
   favorite: boolean;
   onToggleFavorite: () => void;
@@ -19,6 +21,7 @@ interface ScheduleActionsProps {
 export function ScheduleActions({
   selectedItem,
   weekStart,
+  range,
   lessons,
   favorite,
   onToggleFavorite,
@@ -26,7 +29,7 @@ export function ScheduleActions({
   if (!selectedItem) return null;
 
   const handleShare = async () => {
-    writeScheduleUrl(selectedItem, weekStart);
+    writeScheduleUrl(selectedItem, range ?? getWeekRange(weekStart));
     try {
       await navigator.clipboard.writeText(window.location.href);
       toast.success('Ссылка скопирована');
