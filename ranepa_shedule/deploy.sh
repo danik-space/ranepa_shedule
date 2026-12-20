@@ -77,7 +77,7 @@ docker run --rm \
   --email "$EMAIL" \
   --agree-tos \
   --no-eff-email \
-  -d "$DOMAIN" -d "www.$DOMAIN" || CERTBOT_OK=false
+  -d "$DOMAIN" || CERTBOT_OK=false
 
 if $CERTBOT_OK; then
   log_info "SSL-сертификат получен успешно"

@@ -48,6 +48,12 @@ Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/bui
 - Публичный IP-адрес с проброшенными портами 80/443
 - DNS A-запись, указывающая `schedule.danik.space` на ваш IP
 
+### Автодеплой
+
+После пуша в `main` GitHub Actions проверяет lint, типы и тесты, затем по SSH запускает `update.sh` на сервере. Скрипт подтягивает `origin/main`, пересобирает контейнеры и проверяет `/api/health`. Файл `.env` и каталог `certs/` на сервере не затираются.
+
+Нужные секреты репозитория: `SSH_HOST`, `SSH_USER`, `SSH_PRIVATE_KEY`.
+
 ### Быстрый старт
 
 ```bash
