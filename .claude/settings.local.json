@@ -4,7 +4,16 @@
       "Skill(shadcn)",
       "mcp__next-devtools__nextjs_call",
       "Bash(mkdir -p certs/acme-challenge)",
-      "Bash(docker run *)"
+      "Bash(docker run *)",
+      "mcp__next-devtools__nextjs_index",
+      "Bash(curl -s \"http://localhost:3000/mockup-desktop.html\")",
+      "Bash(npx shadcn@latest *)",
+      "Read(//root/**)",
+      "Bash(ls -la /home/*/.claude/)",
+      "Read(//c/Users/danik.space/.claude/**)",
+      "Read(//c/Users/danik.space/.claude//**)",
+      "mcp__next-devtools__nextjs_docs",
+      "Bash(Test-Path *)"
     ]
   },
   "enableAllProjectMcpServers": true,

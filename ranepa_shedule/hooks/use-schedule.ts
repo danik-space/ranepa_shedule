@@ -3,201 +3,154 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { SelectItem, Lesson } from '@/types/schedule';
 import { getWeekStart, getWeekDates, formatDate } from '@/lib/date-utils';
+import { fetchScheduleRaw, fetchSelectItems } from '@/lib/schedule-api';
+import { parseApiSchedule } from '@/lib/schedule-parser';
+import { findStoredItem, writeStoredSelection } from '@/lib/selection-storage';
+import { findUrlItem, readScheduleUrl, writeScheduleUrl } from '@/lib/schedule-url';
 
-// ---------- debounce ----------
-function useDebounce<T>(value: T, delay: number): T {
-  const [v, setV] = useState(value);
-  useEffect(() => {
-    const t = setTimeout(() => setV(value), delay);
-    return () => clearTimeout(t);
-  }, [value, delay]);
-  return v;
-}
-
-// ---------- маппинг API → Lesson с фильтром по неделе ----------
-function parseApiSchedule(raw: unknown, weekStart: Date, weekEnd: Date): Lesson[] {
-  if (!Array.isArray(raw)) return [];
-
-  const ws = new Date(weekStart);
-  ws.setHours(0, 0, 0, 0);
-  const we = new Date(weekEnd);
-  we.setHours(23, 59, 59, 999);
-  // Важно: создаём NEW объекты, не мутируем переданные (иначе ломаем weekDates в schedule-content)
-
-  return raw
-    .filter((e: Record<string, unknown>) => typeof e === 'object' && e !== null)
-    .map((entry: Record<string, unknown>, idx: number) => {
-      const xdt   = String(entry.xdt ?? '');          // "2026-09-04 00:00:00.000"
-      const nf    = String(entry.nf ?? '');            // "08:00"
-      const kf    = String(entry.kf ?? '');            // "09:30"
-      const room  = String(entry.number ?? '');        // "П8-214"
-      const group = String(entry.group ?? '');
-      const subj  = String(entry.subject ?? '');
-      const typeR = String(entry.type ?? 'Прак');
-
-      // день недели: 0=ПН … 6=ВС
-      let dow = 0;
-      if (xdt) {
-        try {
-          const d = new Date(xdt);
-          dow = d.getDay() === 0 ? 6 : d.getDay() - 1;
-        } catch { /* 0 */ }
-      }
-
-      let lt: Lesson['type'] = 'prac';
-      let fullTypeName = 'Практика';
-      let teacherName = String(entry.teacher ?? '');  // для группы — ФИО из API
-      let groupName = '';
-      let typeOnly = '';
-
-      if (typeR.includes(',')) {
-        // Ответ группы: type = "Лек, Гб-320" →teacher=ФИО, group=Гб-320
-        const parts = typeR.split(',').map((s: string) => s.trim());
-        typeOnly = parts[0];
-        groupName = parts[1] ?? '';
-      } else {
-        typeOnly = typeR;
-        groupName = group;  // для преподавателя — название группы
-      }
-
-      if (typeR.startsWith('Лек')) { lt = 'lec'; fullTypeName = 'Лекция'; }
-      else if (typeR.startsWith('Лаб')) { lt = 'lab'; fullTypeName = 'Лабораторная'; }
-
-      return {
-        id: `api-${idx}`,
-        lessonNumber: idx + 1,
-        startTime: nf,
-        endTime: kf,
-        subject: subj,
-        type: lt,
-        typeName: fullTypeName,
-        teacher: teacherName,   // для группы — ФИО преподавателя из API
-        room,
-        group: groupName,      // для преподавателя — название группы
-        building: '',
-        dayOfWeek: dow,
-        // храним дату для фильтрации
-        _date: xdt,
-      } as Lesson & { _date: string };
-    })
-    // Фильтруем: только пары в выбранной неделе
-    .filter((l: Lesson & { _date: string }) => {
-      if (!l._date) return false;
-      const lessonDate = new Date(l._date);
-      return lessonDate >= ws && lessonDate <= we;
-    }) as Lesson[];
-}
-
-// ---------- хук ----------
 export function useSchedule() {
-  // поиск
   const [allItems, setAllItems] = useState<SelectItem[]>([]);
   const [itemsLoading, setItemsLoading] = useState(true);
-  const [searchTerm, setSearchTerm] = useState('');
-  const [searchResults, setSearchResults] = useState<SelectItem[]>([]);
-  const [showResults, setShowResults] = useState(false);
+  const [itemsError, setItemsError] = useState<string | null>(null);
   const [selectedItem, setSelectedItem] = useState<SelectItem | null>(null);
 
-  // расписание
   const [selectedWeek, setSelectedWeek] = useState<Date>(getWeekStart(new Date()));
   const [scheduleData, setScheduleData] = useState<Lesson[]>([]);
   const [activeDayIndex, setActiveDayIndex] = useState(() => {
     const d = new Date().getDay();
-    return d === 0 ? 6 : d - 1; // 0=ПН … 6=ВС
+    return d === 0 ? 6 : d - 1;
   });
   const [loading, setLoading] = useState(false);
-  const [hasSearched, setHasSearched] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  const debouncedSearch = useDebounce(searchTerm, 200);
-
-  // ref = актуальная неделя (читается при loadSchedule)
-  // Обновляем синхронно в handleWeekChange / handleSelectItem / handleToday
+  const selectedItemRef = useRef(selectedItem);
   const weekRef = useRef(selectedWeek);
+  const pickFirstBusyDayRef = useRef(false);
+  const restoredSelectionRef = useRef(false);
+  const handleSelectItemRef = useRef<(item: SelectItem | null) => void>(() => {});
 
-  // ── загрузка списка групп/преподавателей ──
   useEffect(() => {
-    let cancelled = false;
-    setItemsLoading(true);
-    fetch('/api/schedule?endpoint=teacher/teachersAndGroupsList', { method: 'GET' })
-      .then(async (r) => {
-        if (r.ok) { const d = await r.json(); if (Array.isArray(d) && !cancelled) setAllItems(d); }
-      })
-      .catch(() => {})
-      .finally(() => { if (!cancelled) setItemsLoading(false); });
-    return () => { cancelled = true; };
-  }, []);
-
-  // ── фильтрация поиска ──
-  useEffect(() => {
-    if (!debouncedSearch.trim() || allItems.length === 0) { setSearchResults([]); return; }
-    const term = debouncedSearch.toLowerCase().trim();
-    setSearchResults(allItems.filter((i) => i.value.toLowerCase().includes(term)).slice(0, 10));
-  }, [debouncedSearch, allItems]);
-
-  // ── загрузка расписания ──
-  const loadSchedule = useCallback(() => {
-    const item = selectedItem;
-    const week = weekRef.current;
-    if (!item) return;
-
-    setLoading(true);
-    const dates = getWeekDates(week);
-    const db = formatDate(dates[0]);
-    const de = formatDate(dates[6]);
-    const ep = item.type === '0' ? 'group/getSchedule' : 'teacher/getSchedule';
-    const body = `id=${item.oid}&dateBegin=${db}&dateEnd=${de}`;
-
-    fetch(`/api/schedule?endpoint=${ep}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body,
-    })
-      .then(async (r) => {
-        if (r.ok) {
-          const data = await r.json();
-          const lessons = parseApiSchedule(data, dates[0], dates[6]);
-          setScheduleData(lessons.length > 0 ? lessons : []);
-        } else {
-          setScheduleData([]);
-        }
-      })
-      .catch(() => setScheduleData([]))
-      .finally(() => setLoading(false));
+    selectedItemRef.current = selectedItem;
   }, [selectedItem]);
 
-  // ── выбор элемента ──
-  const handleSelectItem = useCallback((item: SelectItem) => {
-    setSelectedItem(item);
-    setSearchTerm(item.value);        // ← остаётся в поле поиска
-    setShowResults(false);
-    setHasSearched(true);
-    setActiveDayIndex(0);
-    weekRef.current = selectedWeek;   // ← синхронно, чтобы loadSchedule читал актуальное значение
-    loadSchedule();
-  }, [loadSchedule, selectedWeek]);
+  useEffect(() => {
+    weekRef.current = selectedWeek;
+  }, [selectedWeek]);
 
-  // ── переключение недель ──
+  useEffect(() => {
+    let cancelled = false;
+    fetchSelectItems()
+      .then((items) => {
+        if (cancelled) return;
+        setAllItems(items);
+        if (!restoredSelectionRef.current) {
+          restoredSelectionRef.current = true;
+          const urlWeek = readScheduleUrl().week;
+          if (urlWeek) {
+            const weekStart = getWeekStart(urlWeek);
+            weekRef.current = weekStart;
+            setSelectedWeek(weekStart);
+            const today = new Date();
+            const currentWeek = getWeekStart(today);
+            setActiveDayIndex(
+              weekStart.getTime() === currentWeek.getTime()
+                ? today.getDay() === 0
+                  ? 6
+                  : today.getDay() - 1
+                : 0,
+            );
+            if (weekStart.getTime() !== currentWeek.getTime()) {
+              pickFirstBusyDayRef.current = true;
+            }
+          }
+          const restored = findUrlItem(items) ?? findStoredItem(items);
+          if (restored) handleSelectItemRef.current(restored);
+          else writeScheduleUrl(null, weekRef.current);
+        }
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) {
+          setAllItems([]);
+          setItemsError(err instanceof Error ? err.message : 'Не удалось загрузить список');
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setItemsLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const loadSchedule = useCallback(() => {
+    const item = selectedItemRef.current;
+    if (!item) return;
+
+    const week = weekRef.current;
+    const dates = getWeekDates(week);
+    setLoading(true);
+    setError(null);
+
+    fetchScheduleRaw(item, formatDate(dates[0]), formatDate(dates[6]))
+      .then((data) => {
+        const lessons = parseApiSchedule(data, dates[0], dates[6]);
+        setScheduleData(lessons);
+        if (pickFirstBusyDayRef.current) {
+          pickFirstBusyDayRef.current = false;
+          const firstBusyDay = lessons[0]?.dayOfWeek;
+          if (firstBusyDay !== undefined) setActiveDayIndex(firstBusyDay);
+        }
+      })
+      .catch((err: unknown) => {
+        setScheduleData([]);
+        setError(err instanceof Error ? err.message : 'Не удалось загрузить расписание');
+      })
+      .finally(() => setLoading(false));
+  }, []);
+
+  const handleSelectItem = useCallback((item: SelectItem | null) => {
+    setSelectedItem(item);
+    selectedItemRef.current = item;
+    writeStoredSelection(item);
+    writeScheduleUrl(item, weekRef.current);
+    const today = new Date();
+    const currentWeek = getWeekStart(today);
+    const viewingCurrentWeek = weekRef.current.getTime() === currentWeek.getTime();
+    setActiveDayIndex(
+      viewingCurrentWeek ? (today.getDay() === 0 ? 6 : today.getDay() - 1) : 0,
+    );
+    if (!item) {
+      setScheduleData([]);
+      setError(null);
+      return;
+    }
+    loadSchedule();
+  }, [loadSchedule]);
+
+  useEffect(() => {
+    handleSelectItemRef.current = handleSelectItem;
+  }, [handleSelectItem]);
+
   const handleWeekChange = useCallback((dir: number) => {
-    const nw = new Date(selectedWeek);
-    nw.setDate(selectedWeek.getDate() + dir * 7);
-    weekRef.current = nw;   // ← синхронно, чтобы loadSchedule читал новое значение
-    setSelectedWeek(nw);
+    const next = new Date(selectedWeek);
+    next.setDate(selectedWeek.getDate() + dir * 7);
+    weekRef.current = next;
+    setSelectedWeek(next);
+    writeScheduleUrl(selectedItemRef.current, next);
+    pickFirstBusyDayRef.current = true;
     setActiveDayIndex(0);
     if (selectedItem) loadSchedule();
   }, [selectedWeek, selectedItem, loadSchedule]);
 
-  // ── сегодня ──
   const handleToday = useCallback(() => {
     const today = new Date();
-    const wStart = getWeekStart(today);
-    // 0=ПН … 6=ВС, getDay(): ВС=0 → 6, ПН=1 → 0
+    const weekStart = getWeekStart(today);
     const dayIdx = today.getDay() === 0 ? 6 : today.getDay() - 1;
-    setSelectedWeek(wStart);
+    weekRef.current = weekStart;
+    setSelectedWeek(weekStart);
+    writeScheduleUrl(selectedItemRef.current, weekStart);
     setActiveDayIndex(dayIdx);
-    if (selectedItem) {
-      weekRef.current = wStart;
-      loadSchedule();
-    }
+    if (selectedItem) loadSchedule();
   }, [selectedItem, loadSchedule]);
 
   const handleDayChange = useCallback((idx: number) => {
@@ -205,11 +158,19 @@ export function useSchedule() {
   }, []);
 
   return {
-    searchTerm, setSearchTerm,
-    searchResults, showResults, setShowResults,
-    allItems, itemsLoading, hasSearched,
-    selectedItem, handleSelectItem,
-    selectedWeek, activeDayIndex, scheduleData, loading,
-    handleWeekChange, handleToday, handleDayChange,
+    allItems,
+    itemsLoading,
+    itemsError,
+    selectedItem,
+    handleSelectItem,
+    selectedWeek,
+    activeDayIndex,
+    scheduleData,
+    loading,
+    error,
+    handleWeekChange,
+    handleToday,
+    handleDayChange,
+    reload: loadSchedule,
   };
 }

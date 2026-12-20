@@ -1,13 +1,9 @@
-// Утилиты для работы с датами
-
-const DAYS_ABBR = ['ПН', 'ВТ', 'СР', 'ЧТ', 'ПТ', 'СБ', 'ВС'] as const;
+const DAYS_ABBR: readonly ['ПН', 'ВТ', 'СР', 'ЧТ', 'ПТ', 'СБ', 'ВС'] = ['ПН', 'ВТ', 'СР', 'ЧТ', 'ПТ', 'СБ', 'ВС'] as const;
 
 /** Получить понедельник текущей недели */
 export function getWeekStart(date?: Date): Date {
   const d = date ?? new Date();
   const day = d.getDay();
-  // getDay(): 0=Вс, 1=Пн, ..., 6=Сб
-  // Нам нужно: 0=Пн, ..., 6=Вс
   const diff = day === 0 ? 6 : day - 1;
   const monday = new Date(d);
   monday.setDate(d.getDate() - diff);
@@ -27,10 +23,21 @@ export function formatDate(date: Date): string {
   return `${formatDateShort(date)}.${date.getFullYear()}`;
 }
 
-/** Получениеabbreviatии дня недели: "ПН", "ВТ" и т.д. */
+/** Дата в YYYY-MM-DD по локальному календарю */
+export function toIsoDate(date: Date): string {
+  const day = date.getDate().toString().padStart(2, '0');
+  const month = (date.getMonth() + 1).toString().padStart(2, '0');
+  return `${date.getFullYear()}-${month}-${day}`;
+}
+
+/** Ключ недели для словаря расписания */
+export function weekKey(weekStart: Date): string {
+  return toIsoDate(getWeekStart(weekStart));
+}
+
+/** Получение сокращения дня недели: "ПН", "ВТ" и т.д. */
 export function getDayAbbrev(date: Date): string {
   const day = date.getDay();
-  // getDay(): 0=Вс, 1=Пн, ..., 6=Сб
   const index = day === 0 ? 6 : day - 1;
   return DAYS_ABBR[index] ?? 'ПН';
 }
@@ -44,4 +51,58 @@ export function getWeekDates(startOfWeek: Date): Date[] {
     dates.push(d);
   }
   return dates;
+}
+
+/**
+ * Получить массив понедельников (начал недель), покрывающих диапазон дат.
+ * Каждый элемент — понедельник начала соответствующей недели.
+ */
+export function getWeeksInRange(startDate: Date, endDate: Date): Date[] {
+  const weeks: Date[] = [];
+  const current = getWeekStart(new Date(startDate));
+  const end = new Date(endDate);
+  end.setHours(23, 59, 59, 999);
+
+  while (current <= end) {
+    weeks.push(new Date(current));
+    current.setDate(current.getDate() + 7);
+  }
+  return weeks;
+}
+
+/** Текущая учебная неделя: понедельник–воскресенье */
+export function getCurrentWeekRange(): { from: Date; to: Date } {
+  return getWeekRange(new Date());
+}
+
+/** Неделя, в которую попадает дата: понедельник–воскресенье */
+export function getWeekRange(date: Date): { from: Date; to: Date } {
+  const from = getWeekStart(date);
+  const to = getWeekDates(from)[6];
+  return { from, to };
+}
+
+export function isSameDay(a: Date, b: Date): boolean {
+  return (
+    a.getFullYear() === b.getFullYear() &&
+    a.getMonth() === b.getMonth() &&
+    a.getDate() === b.getDate()
+  );
+}
+
+/** Отформатировать дату в DD.MM.YYYY */
+export function formatDateFull(date: Date): string {
+  const day = date.getDate().toString().padStart(2, '0');
+  const month = (date.getMonth() + 1).toString().padStart(2, '0');
+  const year = date.getFullYear();
+  return `${day}.${month}.${year}`;
+}
+
+/** «1 занятие», «2 занятия», «5 занятий» */
+export function formatLessonCount(count: number): string {
+  const mod10 = count % 10;
+  const mod100 = count % 100;
+  if (mod10 === 1 && mod100 !== 11) return `${count} занятие`;
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return `${count} занятия`;
+  return `${count} занятий`;
 }

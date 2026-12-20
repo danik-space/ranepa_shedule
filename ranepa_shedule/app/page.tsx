@@ -1,5 +1,5 @@
-import { SchedulePage } from '@/components/schedule/schedule-page';
+import { ScheduleShell } from '@/components/schedule/schedule-shell';
 
 export default function Home() {
-  return <SchedulePage />;
+  return <ScheduleShell />;
 }

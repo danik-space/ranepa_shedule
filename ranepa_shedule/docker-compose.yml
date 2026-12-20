@@ -14,6 +14,12 @@ services:
       - NODE_ENV=production
     networks:
       - app-network
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
     deploy:
       resources:
         limits:
@@ -31,7 +37,8 @@ services:
       - ./certs/acme-challenge:/var/www/certbot:ro
       - ./certs/ssl:/etc/nginx/ssl
     depends_on:
-      - app
+      app:
+        condition: service_healthy
     networks:
       - app-network
     deploy:

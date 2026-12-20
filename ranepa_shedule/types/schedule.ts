@@ -8,10 +8,11 @@ export interface SelectItem {
   type: ScheduleItemType;
 }
 
-export type LessonType = 'lec' | 'prac' | 'lab';
+export type LessonType = 'lec' | 'prac' | 'lab' | 'exam' | 'credit' | 'other';
 
 export interface Lesson {
   id: string;
+  date: string; // YYYY-MM-DD — для группировки по неделям
   lessonNumber: number;
   startTime: string;
   endTime: string;
@@ -21,8 +22,9 @@ export interface Lesson {
   teacher: string;
   room: string;
   group: string;
-  building: string;
+  building?: string;
   dayOfWeek: number; // 0=ПН, 1=ВТ, ..., 6=ВС
 }
 
-export type ViewMode = 'group' | 'teacher';
+// @deprecated Use ScheduleItemType instead
+export type ViewMode = ScheduleItemType;
