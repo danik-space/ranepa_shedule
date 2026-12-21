@@ -1,4 +1,4 @@
-const CACHE = 'ranepa-schedule-v1';
+const CACHE = 'ranepa-schedule-v2';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(

@@ -6,6 +6,7 @@ import { ThemeProvider } from "@/components/theme-provider";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Toaster } from "@/components/ui/sonner";
 import { RegisterSW } from "@/components/pwa/register-sw";
+import { SafeAreaInsets } from "@/components/pwa/safe-area-insets";
 
 const inter = Inter({
   subsets: ["latin", "cyrillic"],
@@ -59,6 +60,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             disableTransitionOnChange
           >
             {children}
+            <SafeAreaInsets />
             <RegisterSW />
             <Toaster />
           </ThemeProvider>
