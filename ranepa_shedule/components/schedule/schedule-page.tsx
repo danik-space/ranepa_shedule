@@ -12,6 +12,7 @@ import { NowNextCard } from './now-next-card';
 import { FavoritesBar } from './favorites-bar';
 import { ScheduleActions } from './schedule-actions';
 import { ModeToggle } from '@/components/mode-toggle';
+import { InstallBanner } from '@/components/pwa/install-banner';
 
 export function SchedulePage() {
   const {
@@ -37,8 +38,9 @@ export function SchedulePage() {
   const showDayTabs = isFullWeekRange(dateRange);
 
   return (
-    <div className="min-h-dvh bg-background px-4 py-6">
+    <div className="safe-area-page min-h-dvh bg-background">
       <div className="mx-auto flex max-w-3xl flex-col gap-5">
+        <InstallBanner />
         <div className="flex items-start justify-between gap-3">
           <div className="flex flex-col gap-1">
             <h1 className="text-2xl font-semibold tracking-tight">Расписание</h1>
