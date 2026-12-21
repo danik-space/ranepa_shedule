@@ -1,8 +1,9 @@
 'use client';
 
-import { CalendarPlusIcon, LinkIcon, StarIcon } from 'lucide-react';
+import { CalendarPlusIcon, FileSpreadsheetIcon, LinkIcon, StarIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import type { Lesson, SelectItem } from '@/types/schedule';
+import { buildScheduleXlsx, downloadExcel, scheduleExcelFilename } from '@/lib/excel';
 import { buildScheduleIcs, downloadIcs, scheduleIcsFilename } from '@/lib/ics';
 import { getWeekRange } from '@/lib/date-utils';
 import { writeScheduleUrl } from '@/lib/schedule-url';
@@ -38,6 +39,8 @@ export function ScheduleActions({
     }
   };
 
+  const exportRange = range ?? getWeekRange(weekStart);
+
   const handleExport = () => {
     if (lessons.length === 0) {
       toast.error('На выбранный период нет занятий для экспорта');
@@ -46,6 +49,15 @@ export function ScheduleActions({
     const ics = buildScheduleIcs(lessons, `Расписание ${selectedItem.value}`);
     downloadIcs(scheduleIcsFilename(selectedItem, weekStart), ics);
     toast.success('Файл календаря скачан');
+  };
+
+  const handleExcelExport = () => {
+    if (lessons.length === 0) {
+      toast.error('На выбранный период нет занятий для экспорта');
+      return;
+    }
+    downloadExcel(scheduleExcelFilename(selectedItem, exportRange), buildScheduleXlsx(lessons));
+    toast.success('Файл Excel скачан');
   };
 
   return (
@@ -67,6 +79,10 @@ export function ScheduleActions({
       <Button variant="outline" size="sm" onClick={handleExport}>
         <CalendarPlusIcon data-icon="inline-start" />
         В календарь
+      </Button>
+      <Button variant="outline" size="sm" onClick={handleExcelExport}>
+        <FileSpreadsheetIcon data-icon="inline-start" />
+        В Excel
       </Button>
     </div>
   );

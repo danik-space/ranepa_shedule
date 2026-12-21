@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --experimental-strip-types --test lib/schedule-parser.test.ts"
+    "test": "node --experimental-strip-types --test lib/schedule-parser.test.ts lib/excel.test.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.7.0",
