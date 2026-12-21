@@ -4,11 +4,13 @@ import { ChevronLeftIcon, ChevronRightIcon } from 'lucide-react';
 import { SidebarInset, SidebarProvider, SidebarTrigger } from '@/components/ui/sidebar';
 import { AppDesktopSidebar } from './desktop-sidebar';
 import { DesktopScheduleContent } from './DesktopScheduleContent';
+import { ScheduleViewToggle } from './schedule-view-toggle';
 import { Separator } from '@/components/ui/separator';
 import { Button } from '@/components/ui/button';
 import { ButtonGroup } from '@/components/ui/button-group';
 import { useDesktopSchedule } from '@/hooks/use-desktop-schedule';
 import { useFavorites } from '@/hooks/use-favorites';
+import { useScheduleView } from '@/hooks/use-schedule-view';
 import {
   formatDateShort,
   getWeekRange,
@@ -48,6 +50,7 @@ export function DesktopLayout() {
     reload,
   } = useDesktopSchedule();
   const { favorites, isFavorite, toggle, remove } = useFavorites(allItems);
+  const { view, setView } = useScheduleView(dateRange);
 
   const visibleRange = dateRange ?? getWeekRange(new Date());
   const lessons = visibleLessons(dateRange, scheduleByWeek);
@@ -68,8 +71,8 @@ export function DesktopLayout() {
         loading={loading}
         handleQuickSelect={handleQuickSelect}
       />
-      <SidebarInset>
-        <header className="flex min-h-12 shrink-0 flex-wrap items-center gap-2 border-b px-4 py-2">
+      <SidebarInset className="min-w-0">
+        <header className="flex min-h-12 min-w-0 shrink-0 flex-wrap items-center gap-2 border-b px-4 py-2">
           <SidebarTrigger />
           <Separator orientation="vertical" className="h-4" />
           <h1 className="text-sm font-medium">Расписание</h1>
@@ -100,11 +103,12 @@ export function DesktopLayout() {
                 <Button variant="outline" size="sm" onClick={handleToday}>
                   Сегодня
                 </Button>
+                <ScheduleViewToggle view={view} onViewChange={setView} />
               </>
             ) : null}
           </div>
         </header>
-        <div className="flex flex-1 flex-col gap-4 p-4 md:p-6">
+        <div className="flex min-w-0 flex-1 flex-col gap-4 p-4 md:p-6">
           {selectedItem ? (
             <div className="flex flex-col gap-3">
               <p className="text-sm text-muted-foreground">{selectedItem.value}</p>
@@ -125,6 +129,7 @@ export function DesktopLayout() {
             loading={loading}
             error={error}
             hasSelection={!!selectedItem}
+            view={view}
             onRetry={reload}
           />
         </div>

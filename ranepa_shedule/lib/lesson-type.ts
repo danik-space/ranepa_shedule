@@ -2,12 +2,24 @@ import type { LessonType } from '@/types/schedule';
 
 export const LESSON_TYPE_VARIANT: Record<
   LessonType,
-  'default' | 'secondary' | 'outline' | 'destructive'
+  | 'default'
+  | 'secondary'
+  | 'outline'
+  | 'destructive'
+  | 'prac'
+  | 'lab'
+  | 'credit'
+  | 'creditDiff'
+  | 'consult'
+  | 'defense'
 > = {
-  lec: 'default',
-  prac: 'secondary',
-  lab: 'outline',
+  lec: 'secondary',
+  prac: 'prac',
+  lab: 'lab',
   exam: 'destructive',
-  credit: 'outline',
+  credit: 'credit',
+  creditDiff: 'creditDiff',
+  consult: 'consult',
+  defense: 'defense',
   other: 'outline',
 };

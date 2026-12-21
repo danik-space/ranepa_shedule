@@ -30,6 +30,28 @@ describe('lessonTypeFromRaw', () => {
     assert.equal(lessonTypeFromRaw('Прак, Ик-731').type, 'prac');
     assert.equal(lessonTypeFromRaw('Лаб, Ик-731').type, 'lab');
   });
+
+  it('maps differentiated credits before ordinary credits', () => {
+    assert.deepEqual(lessonTypeFromRaw('ЗачДиф, ИСПб-021'), {
+      type: 'creditDiff',
+      typeName: 'Диф. зачёт',
+    });
+    assert.equal(lessonTypeFromRaw('ЗачДиф').type, 'creditDiff');
+    assert.equal(lessonTypeFromRaw('Зач, ИСПб-021').type, 'credit');
+  });
+
+  it('maps consultations, defenses and named exams', () => {
+    assert.deepEqual(lessonTypeFromRaw('КонсЭкз, Ик-731'), {
+      type: 'consult',
+      typeName: 'Консультация к экзамену',
+    });
+    assert.equal(lessonTypeFromRaw('КонсГЭК').typeName, 'Консультация к ГЭК');
+    assert.equal(lessonTypeFromRaw('Конс').type, 'consult');
+    assert.equal(lessonTypeFromRaw('ЗащДР, Ик-731').type, 'defense');
+    assert.equal(lessonTypeFromRaw('ЭкзМод').typeName, 'Модульный экзамен');
+    assert.equal(lessonTypeFromRaw('ЭкзГос').typeName, 'Госэкзамен');
+    assert.equal(lessonTypeFromRaw('ЭкзКвал').typeName, 'Квалификационный экзамен');
+  });
 });
 
 describe('parseApiSchedule', () => {
@@ -79,5 +101,29 @@ describe('parseApiSchedule', () => {
     assert.equal(lessons[1]?.subject, 'Многомерный анализ данных');
     assert.equal(lessons[2]?.type, 'exam');
     assert.notEqual(lessons[1]?.type, 'prac');
+  });
+
+  it('parses differentiated credit rows for ИСПб-021', () => {
+    const lessons = parseApiSchedule(
+      [
+        {
+          xdt: '2026-12-16T09:40:00',
+          nf: '09:40',
+          kf: '11:00',
+          number: '201',
+          group: 'ИСПб-021',
+          subject: 'Культура речи и деловой этикет',
+          teacher: 'Сидорова А. А.',
+          type: 'ЗачДиф, ИСПб-021',
+        },
+      ],
+      new Date(2026, 11, 14),
+      new Date(2026, 11, 20),
+    );
+
+    assert.equal(lessons.length, 1);
+    assert.equal(lessons[0]?.type, 'creditDiff');
+    assert.equal(lessons[0]?.typeName, 'Диф. зачёт');
+    assert.notEqual(lessons[0]?.type, 'credit');
   });
 });

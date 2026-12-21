@@ -8,7 +8,16 @@ export interface SelectItem {
   type: ScheduleItemType;
 }
 
-export type LessonType = 'lec' | 'prac' | 'lab' | 'exam' | 'credit' | 'other';
+export type LessonType =
+  | 'lec'
+  | 'prac'
+  | 'lab'
+  | 'exam'
+  | 'credit'
+  | 'creditDiff'
+  | 'consult'
+  | 'defense'
+  | 'other';
 
 export interface Lesson {
   id: string;

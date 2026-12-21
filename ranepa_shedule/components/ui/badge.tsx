@@ -19,6 +19,12 @@ const badgeVariants = cva(
         ghost:
           "hover:bg-muted hover:text-muted-foreground dark:hover:bg-muted/50",
         link: "text-primary underline-offset-4 hover:underline",
+        prac: "bg-lesson-prac/15 text-lesson-prac",
+        lab: "bg-lesson-lab/15 text-lesson-lab",
+        credit: "bg-lesson-credit/15 text-lesson-credit",
+        creditDiff: "bg-lesson-credit-diff/15 text-lesson-credit-diff",
+        consult: "bg-lesson-consult/15 text-lesson-consult",
+        defense: "bg-lesson-defense/15 text-lesson-defense",
       },
     },
     defaultVariants: {

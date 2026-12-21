@@ -1,56 +1,13 @@
 'use client';
 
 import type { Lesson } from '@/types/schedule';
-import { formatDateShort, formatLessonCount } from '@/lib/date-utils';
-import { LESSON_TYPE_VARIANT } from '@/lib/lesson-type';
-import { Badge } from '@/components/ui/badge';
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card';
-import {
-  Item,
-  ItemActions,
-  ItemContent,
-  ItemDescription,
-  ItemGroup,
-  ItemMedia,
-  ItemTitle,
-} from '@/components/ui/item';
+import { formatDateShort, formatLessonCount, isSameDay } from '@/lib/date-utils';
+import { LessonRow } from '@/components/schedule/lesson-row';
+import { ItemGroup } from '@/components/ui/item';
+import { useScrollToToday } from '@/hooks/use-scroll-to-today';
+import { cn } from '@/lib/utils';
 
 const DAY_NAMES = ['Понедельник', 'Вторник', 'Среда', 'Четверг', 'Пятница', 'Суббота', 'Воскресенье'];
-
-export function LessonRow({ lesson }: { lesson: Lesson }) {
-  const isRemote = lesson.room.toUpperCase().includes('СДО');
-
-  return (
-    <Item variant="outline" size="sm">
-      <ItemMedia>
-        <div className="flex min-w-14 flex-col items-center gap-0.5">
-          <span className="text-sm font-medium tabular-nums">{lesson.startTime}</span>
-          <span className="text-xs text-muted-foreground tabular-nums">{lesson.endTime}</span>
-        </div>
-      </ItemMedia>
-      <ItemContent>
-        <div className="flex flex-wrap items-center gap-2">
-          <Badge variant={LESSON_TYPE_VARIANT[lesson.type]}>{lesson.typeName}</Badge>
-        </div>
-        <ItemTitle className="line-clamp-none w-full whitespace-normal">{lesson.subject}</ItemTitle>
-        <ItemDescription>
-          {[lesson.teacher, lesson.group].filter(Boolean).join(' · ')}
-        </ItemDescription>
-      </ItemContent>
-      {lesson.room ? (
-        <ItemActions>
-          <Badge variant={isRemote ? 'outline' : 'secondary'}>{lesson.room}</Badge>
-        </ItemActions>
-      ) : null}
-    </Item>
-  );
-}
 
 interface DayBlockProps {
   date: Date;
@@ -60,22 +17,30 @@ interface DayBlockProps {
 export function DayBlock({ date, lessons }: DayBlockProps) {
   const dayOfWeek = date.getDay();
   const index = dayOfWeek === 0 ? 6 : dayOfWeek - 1;
+  const isToday = isSameDay(date, new Date());
+  const todayRef = useScrollToToday(isToday, date.toISOString());
 
   return (
-    <Card size="sm">
-      <CardHeader>
-        <CardTitle>{DAY_NAMES[index]}</CardTitle>
-        <CardDescription>
+    <section
+      ref={todayRef}
+      className={cn('flex flex-col gap-2 rounded-2xl px-1 py-2', isToday && 'bg-muted/60 px-3')}
+    >
+      <div className="flex flex-wrap items-baseline gap-2">
+        <h3 className="text-sm font-medium">{DAY_NAMES[index]}</h3>
+        <p className="text-sm text-muted-foreground">
           {formatDateShort(date)} · {formatLessonCount(lessons.length)}
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        <ItemGroup className="gap-2">
+          {isToday ? ' · сегодня' : ''}
+        </p>
+      </div>
+      {lessons.length === 0 ? (
+        <p className="px-1 text-sm text-muted-foreground">Занятий нет</p>
+      ) : (
+        <ItemGroup className="gap-1">
           {lessons.map((lesson) => (
             <LessonRow key={lesson.id} lesson={lesson} />
           ))}
         </ItemGroup>
-      </CardContent>
-    </Card>
+      )}
+    </section>
   );
 }

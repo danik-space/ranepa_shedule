@@ -31,6 +31,14 @@ function localNoon(isoDate: string): Date {
 }
 
 const LESSON_TYPE_RULES: Array<{ prefix: string; type: LessonType; typeName: string }> = [
+  { prefix: 'ЗачДиф', type: 'creditDiff', typeName: 'Диф. зачёт' },
+  { prefix: 'ЗащДР', type: 'defense', typeName: 'Защита ВКР' },
+  { prefix: 'КонсЭкз', type: 'consult', typeName: 'Консультация к экзамену' },
+  { prefix: 'КонсГЭК', type: 'consult', typeName: 'Консультация к ГЭК' },
+  { prefix: 'Конс', type: 'consult', typeName: 'Консультация' },
+  { prefix: 'ЭкзМод', type: 'exam', typeName: 'Модульный экзамен' },
+  { prefix: 'ЭкзГос', type: 'exam', typeName: 'Госэкзамен' },
+  { prefix: 'ЭкзКвал', type: 'exam', typeName: 'Квалификационный экзамен' },
   { prefix: 'Лек', type: 'lec', typeName: 'Лекция' },
   { prefix: 'Лаб', type: 'lab', typeName: 'Лабораторная' },
   { prefix: 'Прак', type: 'prac', typeName: 'Практика' },

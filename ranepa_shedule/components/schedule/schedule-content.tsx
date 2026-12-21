@@ -1,15 +1,25 @@
 'use client';
 
-import { LessonCard } from './lesson-card';
+import { LessonRow } from './lesson-row';
 import { ScheduleEmpty } from './schedule-empty';
 import { ScheduleError } from './schedule-error';
-import { getWeekDates, getDayAbbrev, formatDateShort } from '@/lib/date-utils';
+import {
+  eachDateInRange,
+  formatDateShort,
+  getDayAbbrev,
+  getWeekDates,
+  isFullWeekRange,
+  isSameDay,
+  toIsoDate,
+} from '@/lib/date-utils';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ItemGroup } from '@/components/ui/item';
+import { useScrollToToday } from '@/hooks/use-scroll-to-today';
+import { cn } from '@/lib/utils';
 import type { Lesson } from '@/types/schedule';
 
 interface ScheduleContentProps {
-  weekStart: Date;
+  dateRange: { from: Date; to: Date };
   activeDayIndex: number;
   scheduleData: Lesson[];
   selectedItem: { value: string } | null;
@@ -18,8 +28,43 @@ interface ScheduleContentProps {
   onRetry?: () => void;
 }
 
+function DayLessons({
+  date,
+  lessons,
+}: {
+  date: Date;
+  lessons: Lesson[];
+}) {
+  const isToday = isSameDay(date, new Date());
+  const todayRef = useScrollToToday(isToday, toIsoDate(date));
+
+  return (
+    <section
+      ref={todayRef}
+      className={cn('flex flex-col gap-2 rounded-2xl px-1 py-2', isToday && 'bg-muted/60 px-3')}
+    >
+      <div className="flex items-center gap-2">
+        <span className="text-sm font-medium">{getDayAbbrev(date)}</span>
+        <span className="text-sm text-muted-foreground">
+          {formatDateShort(date)}
+          {isToday ? ' · сегодня' : ''}
+        </span>
+      </div>
+      {lessons.length === 0 ? (
+        <ScheduleEmpty isEmpty={true} hasSelection={true} />
+      ) : (
+        <ItemGroup className="gap-1">
+          {lessons.map((lesson) => (
+            <LessonRow key={lesson.id} lesson={lesson} />
+          ))}
+        </ItemGroup>
+      )}
+    </section>
+  );
+}
+
 export function ScheduleContent({
-  weekStart,
+  dateRange,
   activeDayIndex,
   scheduleData,
   selectedItem,
@@ -27,8 +72,6 @@ export function ScheduleContent({
   error,
   onRetry,
 }: ScheduleContentProps) {
-  const dates = getWeekDates(weekStart);
-
   if (error) {
     return <ScheduleError message={error} onRetry={onRetry} />;
   }
@@ -47,27 +90,32 @@ export function ScheduleContent({
     return <ScheduleEmpty isEmpty={true} hasSelection={false} />;
   }
 
-  const dayLessons = scheduleData
-    .filter((lesson) => lesson.dayOfWeek === activeDayIndex)
-    .sort((a, b) => a.startTime.localeCompare(b.startTime));
+  if (isFullWeekRange(dateRange)) {
+    const dates = getWeekDates(dateRange.from);
+    const date = dates[activeDayIndex];
+    const iso = toIsoDate(date);
+    const dayLessons = scheduleData
+      .filter((lesson) => lesson.date === iso)
+      .sort((a, b) => a.startTime.localeCompare(b.startTime));
+    return <DayLessons date={date} lessons={dayLessons} />;
+  }
 
-  if (dayLessons.length === 0) {
+  const days = eachDateInRange(dateRange);
+  const hasLessons = scheduleData.length > 0;
+  if (!hasLessons) {
     return <ScheduleEmpty isEmpty={true} hasSelection={true} />;
   }
 
-  const date = dates[activeDayIndex];
-
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex items-center gap-2 px-1">
-        <span className="text-sm font-medium">{getDayAbbrev(date)}</span>
-        <span className="text-sm text-muted-foreground">{formatDateShort(date)}</span>
-      </div>
-      <ItemGroup>
-        {dayLessons.map((lesson) => (
-          <LessonCard key={lesson.id} lesson={lesson} />
-        ))}
-      </ItemGroup>
+      {days.map((date) => {
+        const iso = toIsoDate(date);
+        const dayLessons = scheduleData
+          .filter((lesson) => lesson.date === iso)
+          .sort((a, b) => a.startTime.localeCompare(b.startTime));
+        if (dayLessons.length === 0 && !isSameDay(date, new Date())) return null;
+        return <DayLessons key={iso} date={date} lessons={dayLessons} />;
+      })}
     </div>
   );
 }

@@ -132,6 +132,22 @@ export function isIsoDateInRange(isoDate: string, range: { from: Date; to: Date 
   return isoDate >= toIsoDate(range.from) && isoDate <= toIsoDate(range.to);
 }
 
+export function isFullWeekRange(range: { from: Date; to: Date }): boolean {
+  const week = getWeekRange(range.from);
+  return isSameDay(range.from, week.from) && isSameDay(range.to, week.to);
+}
+
+export function eachDateInRange(range: { from: Date; to: Date }): Date[] {
+  const dates: Date[] = [];
+  const current = startOfDay(range.from);
+  const end = startOfDay(range.to);
+  while (current.getTime() <= end.getTime()) {
+    dates.push(new Date(current));
+    current.setDate(current.getDate() + 1);
+  }
+  return dates;
+}
+
 /** Отформатировать дату в DD.MM.YYYY */
 export function formatDateFull(date: Date): string {
   const day = date.getDate().toString().padStart(2, '0');

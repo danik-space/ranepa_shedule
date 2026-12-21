@@ -2,11 +2,31 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { SelectItem, Lesson } from '@/types/schedule';
-import { getWeekStart, getWeekDates, getWeekRange, formatDate } from '@/lib/date-utils';
+import {
+  formatDate,
+  getCurrentWeekRange,
+  getWeekDates,
+  getWeekStart,
+  getWeeksInRange,
+  isFullWeekRange,
+  isIsoDateInRange,
+  isSameDay,
+  normalizeDateRange,
+  shiftDateRange,
+} from '@/lib/date-utils';
 import { fetchScheduleRaw, fetchSelectItems } from '@/lib/schedule-api';
 import { parseApiSchedule } from '@/lib/schedule-parser';
 import { findStoredItem, writeStoredSelection } from '@/lib/selection-storage';
 import { findUrlItem, rangeFromUrl, writeScheduleUrl } from '@/lib/schedule-url';
+
+function dayIndexForRange(range: { from: Date; to: Date }, lessons: Lesson[]): number {
+  const today = new Date();
+  if (isFullWeekRange(range) && isSameDay(range.from, getWeekStart(today))) {
+    return today.getDay() === 0 ? 6 : today.getDay() - 1;
+  }
+  const firstBusy = lessons.find((lesson) => isIsoDateInRange(lesson.date, range));
+  return firstBusy?.dayOfWeek ?? 0;
+}
 
 export function useSchedule() {
   const [allItems, setAllItems] = useState<SelectItem[]>([]);
@@ -14,7 +34,7 @@ export function useSchedule() {
   const [itemsError, setItemsError] = useState<string | null>(null);
   const [selectedItem, setSelectedItem] = useState<SelectItem | null>(null);
 
-  const [selectedWeek, setSelectedWeek] = useState<Date>(getWeekStart(new Date()));
+  const [dateRange, setDateRange] = useState<{ from: Date; to: Date }>(getCurrentWeekRange);
   const [scheduleData, setScheduleData] = useState<Lesson[]>([]);
   const [activeDayIndex, setActiveDayIndex] = useState(() => {
     const d = new Date().getDay();
@@ -24,7 +44,7 @@ export function useSchedule() {
   const [error, setError] = useState<string | null>(null);
 
   const selectedItemRef = useRef(selectedItem);
-  const weekRef = useRef(selectedWeek);
+  const dateRangeRef = useRef(dateRange);
   const pickFirstBusyDayRef = useRef(false);
   const restoredSelectionRef = useRef(false);
   const handleSelectItemRef = useRef<(item: SelectItem | null) => void>(() => {});
@@ -34,8 +54,8 @@ export function useSchedule() {
   }, [selectedItem]);
 
   useEffect(() => {
-    weekRef.current = selectedWeek;
-  }, [selectedWeek]);
+    dateRangeRef.current = dateRange;
+  }, [dateRange]);
 
   useEffect(() => {
     let cancelled = false;
@@ -45,28 +65,12 @@ export function useSchedule() {
         setAllItems(items);
         if (!restoredSelectionRef.current) {
           restoredSelectionRef.current = true;
-          const urlRange = rangeFromUrl();
-          const urlWeek = urlRange?.from;
-          if (urlWeek) {
-            const weekStart = getWeekStart(urlWeek);
-            weekRef.current = weekStart;
-            setSelectedWeek(weekStart);
-            const today = new Date();
-            const currentWeek = getWeekStart(today);
-            setActiveDayIndex(
-              weekStart.getTime() === currentWeek.getTime()
-                ? today.getDay() === 0
-                  ? 6
-                  : today.getDay() - 1
-                : 0,
-            );
-            if (weekStart.getTime() !== currentWeek.getTime()) {
-              pickFirstBusyDayRef.current = true;
-            }
-          }
+          const urlRange = rangeFromUrl() ?? getCurrentWeekRange();
+          dateRangeRef.current = urlRange;
+          setDateRange(urlRange);
           const restored = findUrlItem(items) ?? findStoredItem(items);
           if (restored) handleSelectItemRef.current(restored);
-          else writeScheduleUrl(null, urlRange ?? getWeekRange(weekRef.current));
+          else writeScheduleUrl(null, urlRange);
         }
       })
       .catch((err: unknown) => {
@@ -87,19 +91,26 @@ export function useSchedule() {
     const item = selectedItemRef.current;
     if (!item) return;
 
-    const week = weekRef.current;
-    const dates = getWeekDates(week);
+    const range = dateRangeRef.current;
+    const weeks = getWeeksInRange(range.from, range.to);
     setLoading(true);
     setError(null);
 
-    fetchScheduleRaw(item, formatDate(dates[0]), formatDate(dates[6]))
-      .then((data) => {
-        const lessons = parseApiSchedule(data, dates[0], dates[6]);
+    Promise.all(
+      weeks.map(async (weekStart) => {
+        const dates = getWeekDates(weekStart);
+        const data = await fetchScheduleRaw(item, formatDate(dates[0]), formatDate(dates[6]));
+        return parseApiSchedule(data, dates[0], dates[6]);
+      }),
+    )
+      .then((chunks) => {
+        const lessons = chunks
+          .flat()
+          .filter((lesson) => isIsoDateInRange(lesson.date, range));
         setScheduleData(lessons);
         if (pickFirstBusyDayRef.current) {
           pickFirstBusyDayRef.current = false;
-          const firstBusyDay = lessons[0]?.dayOfWeek;
-          if (firstBusyDay !== undefined) setActiveDayIndex(firstBusyDay);
+          setActiveDayIndex(dayIndexForRange(range, lessons));
         }
       })
       .catch((err: unknown) => {
@@ -109,22 +120,39 @@ export function useSchedule() {
       .finally(() => setLoading(false));
   }, []);
 
+  const applyRange = useCallback(
+    (range: { from: Date; to: Date }, pickBusyDay: boolean) => {
+      const next = normalizeDateRange(range.from, range.to);
+      dateRangeRef.current = next;
+      setDateRange(next);
+      writeScheduleUrl(selectedItemRef.current, next);
+      if (pickBusyDay) pickFirstBusyDayRef.current = true;
+      if (isFullWeekRange(next)) {
+        const today = new Date();
+        setActiveDayIndex(
+          isSameDay(next.from, getWeekStart(today))
+            ? today.getDay() === 0
+              ? 6
+              : today.getDay() - 1
+            : 0,
+        );
+      }
+      if (selectedItemRef.current) loadSchedule();
+    },
+    [loadSchedule],
+  );
+
   const handleSelectItem = useCallback((item: SelectItem | null) => {
     setSelectedItem(item);
     selectedItemRef.current = item;
     writeStoredSelection(item);
-    writeScheduleUrl(item, getWeekRange(weekRef.current));
-    const today = new Date();
-    const currentWeek = getWeekStart(today);
-    const viewingCurrentWeek = weekRef.current.getTime() === currentWeek.getTime();
-    setActiveDayIndex(
-      viewingCurrentWeek ? (today.getDay() === 0 ? 6 : today.getDay() - 1) : 0,
-    );
+    writeScheduleUrl(item, dateRangeRef.current);
     if (!item) {
       setScheduleData([]);
       setError(null);
       return;
     }
+    pickFirstBusyDayRef.current = true;
     loadSchedule();
   }, [loadSchedule]);
 
@@ -132,27 +160,37 @@ export function useSchedule() {
     handleSelectItemRef.current = handleSelectItem;
   }, [handleSelectItem]);
 
-  const handleWeekChange = useCallback((dir: number) => {
-    const next = new Date(selectedWeek);
-    next.setDate(selectedWeek.getDate() + dir * 7);
-    weekRef.current = next;
-    setSelectedWeek(next);
-    writeScheduleUrl(selectedItemRef.current, getWeekRange(next));
-    pickFirstBusyDayRef.current = true;
-    setActiveDayIndex(0);
-    if (selectedItem) loadSchedule();
-  }, [selectedWeek, selectedItem, loadSchedule]);
+  const handleSetDateRange = useCallback(
+    (range: { from: Date; to: Date } | null) => {
+      if (!range) return;
+      applyRange(range, true);
+    },
+    [applyRange],
+  );
+
+  const handleQuickSelect = useCallback(
+    (type: 'thisWeek' | 'nextWeek') => {
+      const weekStart = getWeekStart(new Date());
+      if (type === 'nextWeek') {
+        weekStart.setDate(weekStart.getDate() + 7);
+      }
+      applyRange({ from: weekStart, to: getWeekDates(weekStart)[6] }, true);
+    },
+    [applyRange],
+  );
+
+  const handleRangeShift = useCallback(
+    (dir: number) => {
+      applyRange(shiftDateRange(dateRangeRef.current, dir), true);
+    },
+    [applyRange],
+  );
 
   const handleToday = useCallback(() => {
+    applyRange(getCurrentWeekRange(), false);
     const today = new Date();
-    const weekStart = getWeekStart(today);
-    const dayIdx = today.getDay() === 0 ? 6 : today.getDay() - 1;
-    weekRef.current = weekStart;
-    setSelectedWeek(weekStart);
-    writeScheduleUrl(selectedItemRef.current, getWeekRange(weekStart));
-    setActiveDayIndex(dayIdx);
-    if (selectedItem) loadSchedule();
-  }, [selectedItem, loadSchedule]);
+    setActiveDayIndex(today.getDay() === 0 ? 6 : today.getDay() - 1);
+  }, [applyRange]);
 
   const handleDayChange = useCallback((idx: number) => {
     setActiveDayIndex(idx);
@@ -164,12 +202,15 @@ export function useSchedule() {
     itemsError,
     selectedItem,
     handleSelectItem,
-    selectedWeek,
+    dateRange,
+    selectedWeek: getWeekStart(dateRange.from),
     activeDayIndex,
     scheduleData,
     loading,
     error,
-    handleWeekChange,
+    handleSetDateRange,
+    handleQuickSelect,
+    handleRangeShift,
     handleToday,
     handleDayChange,
     reload: loadSchedule,

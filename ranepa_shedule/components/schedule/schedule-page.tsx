@@ -2,8 +2,9 @@
 
 import { useSchedule } from '@/hooks/use-schedule';
 import { useFavorites } from '@/hooks/use-favorites';
+import { isFullWeekRange } from '@/lib/date-utils';
 import { SearchInput } from './search-input';
-import { ScheduleNav } from './schedule-nav';
+import { PeriodPicker } from './period-picker';
 import { DayTabs } from './day-tabs';
 import { ScheduleContent } from './schedule-content';
 import { ScheduleError } from './schedule-error';
@@ -19,17 +20,21 @@ export function SchedulePage() {
     itemsError,
     selectedItem,
     handleSelectItem,
+    dateRange,
     selectedWeek,
     activeDayIndex,
     scheduleData,
     loading,
     error,
-    handleWeekChange,
+    handleSetDateRange,
+    handleQuickSelect,
+    handleRangeShift,
     handleToday,
     handleDayChange,
     reload,
   } = useSchedule();
   const { favorites, isFavorite, toggle, remove } = useFavorites(allItems);
+  const showDayTabs = isFullWeekRange(dateRange);
 
   return (
     <div className="min-h-dvh bg-background px-4 py-6">
@@ -63,6 +68,7 @@ export function SchedulePage() {
         <ScheduleActions
           selectedItem={selectedItem}
           weekStart={selectedWeek}
+          range={dateRange}
           lessons={scheduleData}
           favorite={isFavorite(selectedItem)}
           onToggleFavorite={() => {
@@ -72,22 +78,25 @@ export function SchedulePage() {
 
         <NowNextCard selectedItem={selectedItem} />
 
-        <ScheduleNav
-          weekStart={selectedWeek}
-          onPrevWeek={() => handleWeekChange(-1)}
-          onNextWeek={() => handleWeekChange(1)}
+        <PeriodPicker
+          dateRange={dateRange}
+          onDateRangeChange={handleSetDateRange}
+          onQuickSelect={handleQuickSelect}
+          onShift={handleRangeShift}
           onToday={handleToday}
         />
 
-        <DayTabs
-          weekStart={selectedWeek}
-          activeDayIndex={activeDayIndex}
-          scheduleData={scheduleData}
-          onDayChange={handleDayChange}
-        />
+        {showDayTabs ? (
+          <DayTabs
+            weekStart={selectedWeek}
+            activeDayIndex={activeDayIndex}
+            scheduleData={scheduleData}
+            onDayChange={handleDayChange}
+          />
+        ) : null}
 
         <ScheduleContent
-          weekStart={selectedWeek}
+          dateRange={dateRange}
           activeDayIndex={activeDayIndex}
           scheduleData={scheduleData}
           selectedItem={selectedItem}

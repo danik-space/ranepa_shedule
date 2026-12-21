@@ -1,7 +1,9 @@
 'use client';
 
-import { getWeeksInRange, isIsoDateInRange, weekKey } from '@/lib/date-utils';
+import { formatDateShort, getWeekDates, getWeeksInRange, isIsoDateInRange, weekKey } from '@/lib/date-utils';
+import type { ScheduleView } from '@/lib/schedule-view-storage';
 import { WeekCard } from './week-card';
+import { WeekGrid } from './week-grid';
 import { ScheduleEmpty } from '@/components/schedule/schedule-empty';
 import { ScheduleError } from '@/components/schedule/schedule-error';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -13,6 +15,7 @@ interface DesktopScheduleContentProps {
   loading: boolean;
   error: string | null;
   hasSelection: boolean;
+  view: ScheduleView;
   onRetry?: () => void;
 }
 
@@ -22,6 +25,7 @@ export function DesktopScheduleContent({
   loading,
   error,
   hasSelection,
+  view,
   onRetry,
 }: DesktopScheduleContentProps) {
   if (!hasSelection) {
@@ -49,20 +53,36 @@ export function DesktopScheduleContent({
   }
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-6">
       {error ? <ScheduleError message={error} onRetry={onRetry} /> : null}
       {weeks.map((weekStart) => {
         const key = weekKey(weekStart);
         const weekLessons = (scheduleByWeek[key] ?? []).filter((lesson) =>
           isIsoDateInRange(lesson.date, dateRange),
         );
+        if (view === 'list') {
+          return (
+            <WeekCard
+              key={key}
+              weekStart={weekStart}
+              lessons={weekLessons}
+              dateRange={dateRange}
+            />
+          );
+        }
+
+        const weekDates = getWeekDates(weekStart);
+        const visibleFrom = dateRange.from > weekStart ? dateRange.from : weekStart;
+        const visibleTo = dateRange.to < weekDates[6] ? dateRange.to : weekDates[6];
         return (
-          <WeekCard
-            key={key}
-            weekStart={weekStart}
-            lessons={weekLessons}
-            dateRange={dateRange}
-          />
+          <div key={key} className="flex flex-col gap-3">
+            {weeks.length > 1 ? (
+              <h2 className="text-base font-medium">
+                {formatDateShort(visibleFrom)} — {formatDateShort(visibleTo)}
+              </h2>
+            ) : null}
+            <WeekGrid weekStart={weekStart} lessons={weekLessons} dateRange={dateRange} />
+          </div>
         );
       })}
     </div>
